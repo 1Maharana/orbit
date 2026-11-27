@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { useRef, useState, type PointerEvent } from "react";import {
   Folder,
   Globe,
@@ -59,6 +61,35 @@ function App() {
   const radialRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [message, setMessage] = useState("Move your mouse in any direction");
+
+  useEffect(() => {
+  let unlisten: (() => void) | undefined;
+  let cancelled = false;
+
+  listen<number>("orbit-direction", (event) => {
+    const index = event.payload;
+
+    if (index === -1) {
+      setSelected(null);
+      setMessage("Move towards a direction");
+      return;
+    }
+
+    setSelected(index);
+    setMessage(`${menuItems[index].label} selected`);
+  }).then((stopListening) => {
+    if (cancelled) {
+      stopListening();
+    } else {
+      unlisten = stopListening;
+    }
+  });
+
+  return () => {
+    cancelled = true;
+    unlisten?.();
+  };
+}, []);
 
   function handlePointerMove(event: PointerEvent<HTMLElement>) {
   const radial = radialRef.current;
@@ -129,11 +160,7 @@ function App() {
           </p>
         </div>
 
-        <div
-            ref={radialRef}
-            className="radial-wrapper"
-            onPointerUp={handlePointerUp}
-        >
+        <section className="main-content">
           <div className="radial-glow" />
 
           <svg

@@ -371,3 +371,48 @@ button {
     padding: 0 10px;
   }
 }
+
+/* Orbit floating overlay */
+
+html,
+body,
+#root {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.orbit-app {
+  background: transparent !important;
+}
+
+.orbit-app::before {
+  display: none;
+}
+
+/* Hide dashboard elements in overlay mode */
+
+.topbar,
+.intro,
+.selection-status,
+.bottom-note {
+  display: none;
+}
+
+/* Center the radial menu */
+
+.main-content {
+  min-height: 100vh;
+  padding: 20px;
+  justify-content: center;
+}
+
+.radial-wrapper {
+  width: min(420px, 96vw, 96vh);
+  aspect-ratio: 1;
+}
+
+.main-content {
+  min-height: 100vh;
+  padding: 10px;
+  justify-content: center;
+}
