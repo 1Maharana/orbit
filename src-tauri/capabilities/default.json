@@ -1,10 +1,14 @@
+
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
-  "windows": ["main"],
+  "description": "Permissions for Orbit launcher and Settings dashboard",
+  "windows": ["main", "settings"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "opener:default",
+    "core:window:allow-minimize",
+    "core:window:allow-hide",
+    "dialog:default"
   ]
 }

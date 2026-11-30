@@ -1,0 +1,170 @@
+
+:root {
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: #f5f5ff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Main transparent overlay */
+
+.orbit-app {
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+/* Radial menu container */
+
+.radial-wrapper {
+  width: min(420px, 96vw, 96vh);
+  aspect-ratio: 1;
+  position: relative;
+  flex-shrink: 0;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 15px 35px rgba(0, 0, 0, 0.35));
+}
+
+/* Glass glow behind the wheel */
+
+.radial-glow {
+  position: absolute;
+  width: 75%;
+  height: 75%;
+  top: 12.5%;
+  left: 12.5%;
+  border-radius: 50%;
+  background: #7160ff;
+  opacity: 0.13;
+  filter: blur(55px);
+  pointer-events: none;
+}
+
+/* SVG radial structure */
+
+.radial-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 1;
+}
+
+.sector {
+  transition:
+    fill 120ms ease,
+    stroke 120ms ease,
+    filter 120ms ease;
+}
+
+/* Active direction */
+
+.sector-active {
+  stroke: rgba(205, 194, 255, 0.95);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 9px rgba(133, 112, 255, 0.85));
+}
+
+/* Menu icons */
+
+.menu-icon {
+  position: absolute;
+  z-index: 2;
+  width: 66px;
+  height: 66px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 18px;
+  color: #aeb7ce;
+  pointer-events: none;
+  transition:
+    color 120ms ease,
+    transform 120ms ease,
+    text-shadow 120ms ease;
+}
+
+.menu-icon span {
+  font-size: 9px;
+  font-weight: 500;
+  color: #929bb2;
+  letter-spacing: 0.3px;
+}
+
+.menu-icon-active {
+  color: #ffffff;
+  transform: translate(-50%, -50%) scale(1.17);
+  text-shadow: 0 0 18px #a897ff;
+}
+
+.menu-icon-active span {
+  color: #ffffff;
+}
+
+/* Centre logo */
+
+.center-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  width: 125px;
+  height: 125px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  color: #d6ceff;
+  background:
+    radial-gradient(
+      circle at 35% 25%,
+      rgba(255, 255, 255, 0.15),
+      transparent 60%
+    ),
+    rgba(27, 32, 50, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow:
+    inset 0 1px 12px rgba(255, 255, 255, 0.08),
+    0 0 30px rgba(119, 102, 255, 0.18);
+  pointer-events: none;
+}
+
+.center-logo span {
+  font-size: 10px;
+  letter-spacing: 3px;
+  font-weight: 800;
+}

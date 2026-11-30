@@ -1,16 +1,10 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import Dashboard from "./Dashboard";
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { useRef, useState, type PointerEvent } from "react";import {
-  Folder,
-  Globe,
-  Code2,
-  Terminal,
-  Image,
-  Music2,
-  Settings2,
-  Mail,
-  Orbit,
-  Command,
+import { invoke } from "@tauri-apps/api/core";
+import {
+  Folder, Globe, Code2, Terminal, Image, Music2, Settings2, Mail, Orbit, Volume2, Sun,
 } from "lucide-react";
 import "./App.css";
 
@@ -20,34 +14,28 @@ const INNER_RADIUS = 112;
 const OUTER_RADIUS = 260;
 
 const menuItems = [
-  { label: "Browser", icon: Globe, angle: -90, description: "Open your browser" },
-  { label: "Code", icon: Code2, angle: -45, description: "Open development tools" },
-  { label: "Terminal", icon: Terminal, angle: 0, description: "Open terminal" },
-  { label: "Files", icon: Folder, angle: 45, description: "Open file explorer" },
-  { label: "Design", icon: Image, angle: 90, description: "Open design tools" },
-  { label: "Music", icon: Music2, angle: 135, description: "Open music" },
-  { label: "Settings", icon: Settings2, angle: 180, description: "Open settings" },
-  { label: "Mail", icon: Mail, angle: 225, description: "Open email" },
+  { label: "Browser", icon: Globe, angle: -90 },
+  { label: "Code", icon: Code2, angle: -45 },
+  { label: "Terminal", icon: Terminal, angle: 0 },
+  { label: "Files", icon: Folder, angle: 45 },
+  { label: "Design", icon: Image, angle: 90 },
+  { label: "Music", icon: Music2, angle: 135 },
+  { label: "Settings", icon: Settings2, angle: 180 },
+  { label: "Mail", icon: Mail, angle: 225 },
 ];
 
 function polarToCartesian(radius: number, angle: number) {
   const radians = (angle * Math.PI) / 180;
-
-  return {
-    x: CENTER + radius * Math.cos(radians),
-    y: CENTER + radius * Math.sin(radians),
-  };
+  return { x: CENTER + radius * Math.cos(radians), y: CENTER + radius * Math.sin(radians) };
 }
 
 function createSectorPath(angle: number) {
   const startAngle = angle - 22.5;
   const endAngle = angle + 22.5;
-
   const outerStart = polarToCartesian(OUTER_RADIUS, startAngle);
   const outerEnd = polarToCartesian(OUTER_RADIUS, endAngle);
   const innerStart = polarToCartesian(INNER_RADIUS, startAngle);
   const innerEnd = polarToCartesian(INNER_RADIUS, endAngle);
-
   return [
     `M ${outerStart.x} ${outerStart.y}`,
     `A ${OUTER_RADIUS} ${OUTER_RADIUS} 0 0 1 ${outerEnd.x} ${outerEnd.y}`,
@@ -57,224 +45,147 @@ function createSectorPath(angle: number) {
   ].join(" ");
 }
 
-function App() {
-  const radialRef = useRef<HTMLDivElement>(null);
+function MainOverlay() {
   const [selected, setSelected] = useState<number | null>(null);
-  const [message, setMessage] = useState("Move your mouse in any direction");
+  const [mode, setMode] = useState<"radial" | "volume" | "brightness" | "none">("radial");
+  const [volume, setVolume] = useState(50);
+  const [accentColor, setAccentColor] = useState("#8b7cff");
 
   useEffect(() => {
-  let unlisten: (() => void) | undefined;
-  let cancelled = false;
+    let cancelled = false;
+    invoke<{ preferences?: { accent_color?: string } }>("get_launcher_config")
+      .then((config) => {
+        if (!cancelled && config.preferences?.accent_color) {
+          setAccentColor(config.preferences.accent_color);
+        }
+      })
+      .catch((error) => console.error("ORBIT: Could not load appearance preferences:", error));
+    return () => { cancelled = true; };
+  }, []);
 
-  listen<number>("orbit-direction", (event) => {
-    const index = event.payload;
+  useEffect(() => {
+    let cancelled = false;
+    const unlisteners: Array<() => void> = [];
 
-    if (index === -1) {
-      setSelected(null);
-      setMessage("Move towards a direction");
-      return;
-    }
+    const setup = async () => {
+      const stopDirection = await listen<number>("orbit-direction", ({ payload }) => {
+        if (payload === -1) setSelected(null);
+        else if (payload >= 0 && payload < menuItems.length) setSelected(payload);
+      });
+      const stopMode = await listen<string>("orbit-control-mode", ({ payload }) => {
+        if (payload === "volume" || payload === "brightness" || payload === "radial" || payload === "none") setMode(payload);
+      });
+      const stopValue = await listen<number>("orbit-control-value", ({ payload }) => {
+        setVolume(Math.max(0, Math.min(100, Math.round(payload))));
+      });
 
-    setSelected(index);
-    setMessage(`${menuItems[index].label} selected`);
-  }).then((stopListening) => {
-    if (cancelled) {
-      stopListening();
-    } else {
-      unlisten = stopListening;
-    }
-  });
+      if (cancelled) {
+        stopDirection();
+        stopMode();
+        stopValue();
+      } else {
+        unlisteners.push(stopDirection, stopMode, stopValue);
+      }
+    };
 
-  return () => {
-    cancelled = true;
-    unlisten?.();
-  };
-}, []);
+    setup().catch((error) => console.error("ORBIT: Listener setup failed:", error));
+    return () => {
+      cancelled = true;
+      unlisteners.forEach((stop) => stop());
+    };
+  }, []);
 
-  function handlePointerMove(event: PointerEvent<HTMLElement>) {
-  const radial = radialRef.current;
-
-  if (!radial) return;
-
-  // Get the actual centre of the radial menu
-  const rect = radial.getBoundingClientRect();
-
-  const centerX = rect.left + rect.width / 2;
-  const centerY = rect.top + rect.height / 2;
-
-  // Calculate mouse position relative to the centre
-  const x = event.clientX - centerX;
-  const y = event.clientY - centerY;
-
-  const distance = Math.sqrt(x * x + y * y);
-
-  // Keep the centre as a neutral zone
-  if (distance < rect.width * (112 / 560)) {
-    setSelected(null);
-    setMessage("Move towards a direction");
-    return;
-  }
-
-  // Calculate direction irrespective of distance
-  const angle = Math.atan2(y, x);
-
-  // Divide 360 degrees into 8 equal sections
-  const index =
-    (Math.round((angle + Math.PI / 2) / (Math.PI / 4)) + 8) % 8;
-
-  setSelected(index);
-  setMessage(`${menuItems[index].label} selected`);
-}
-
-  function handlePointerUp() {
-    if (selected !== null) {
-      setMessage(`${menuItems[selected].label} selected — launcher coming soon`);
-    }
-  }
+  const knobRotation = -135 + (volume / 100) * 270;
 
   return (
-    <main className="orbit-app">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-icon">
-            <Orbit size={21} />
+    <main className="orbit-app" style={{ "--orbit-accent": accentColor } as React.CSSProperties}>
+      {mode === "volume" || mode === "brightness" ? (
+        <section className={`volume-control ${mode === "brightness" ? "brightness-control" : ""}`} aria-label={mode === "brightness" ? "Screen brightness control" : "System volume control"}>
+          <div className="volume-panel-gloss" />
+          <div className="volume-brand">ORBIT</div>
+          <div className="volume-label">
+            {mode === "brightness" ? <Sun size={14} strokeWidth={1.8} /> : <Volume2 size={14} strokeWidth={1.8} />}
+            <span>{mode === "brightness" ? "Display Brightness" : "System Volume"}</span>
           </div>
-          <div>
-            <h1>ORBIT</h1>
-            <span>YOUR PERSONAL LAUNCHER</span>
+
+          <div className="volume-gauge">
+            <svg className="volume-gauge-svg" viewBox="0 0 300 190" aria-hidden="true">
+              <path className="volume-gauge-track" d="M 35 158 A 115 115 0 0 1 265 158" />
+              <path
+                className="volume-gauge-progress"
+                d="M 35 158 A 115 115 0 0 1 265 158"
+                pathLength="100"
+                strokeDasharray={`${volume} 100`}
+              />
+              <circle
+                className="volume-gauge-thumb"
+                cx={150 + 115 * Math.cos(Math.PI + (volume / 100) * Math.PI)}
+                cy={158 + 115 * Math.sin(Math.PI + (volume / 100) * Math.PI)}
+                r="7"
+              />
+            </svg>
           </div>
-        </div>
 
-        <div className="topbar-right">
-          <span className="status-dot" />
-          <span>Preview mode</span>
-        </div>
-      </header>
-
-      <section className="main-content" onPointerMove={handlePointerMove}>
-        <div className="intro">
-          <span className="eyebrow">PRODUCTIVITY, REIMAGINED</span>
-          <h2>Your workspace, <span>one gesture away.</span></h2>
-          <p>
-            Navigate your digital world through a single radial interface.
-          </p>
-        </div>
-
-        <section className="main-content">
+          <div className="volume-value">
+            <span className="volume-number">{volume}</span>
+            <span className="volume-percent">%</span>
+          </div>
+          <div className="volume-controls-caption">
+            <span>MIN</span>
+            <span>MAX</span>
+          </div>
+          <div className="volume-status-row">
+            <span>{mode === "brightness" ? <Sun size={14} /> : <Volume2 size={14} />} {volume}% {mode === "brightness" ? "brightness" : "output"}</span>
+            <span className="volume-live-dot" /> 
+            <span>LIVE</span>
+          </div>
+          <p className="volume-hint">MOVE LEFT / RIGHT TO ADJUST</p>
+        </section>
+      ) : (
+        <div className="radial-wrapper">
           <div className="radial-glow" />
-
-          <svg
-            className="radial-svg"
-            viewBox={`0 0 ${SIZE} ${SIZE}`}
-            xmlns="http://www.w3.org/2000/svg"
-          >
+          <svg className="radial-svg" viewBox={`0 0 ${SIZE} ${SIZE}`} xmlns="http://www.w3.org/2000/svg">
             <defs>
               <radialGradient id="glassBase">
-                <stop offset="0%" stopColor="#252b3c" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#121522" stopOpacity="0.88" />
+                <stop offset="0%" stopColor="#252b3c" stopOpacity="0.96" />
+                <stop offset="100%" stopColor="#121522" stopOpacity="0.91" />
               </radialGradient>
-
               <linearGradient id="selectedGlass" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#9a8cff" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="#4ba9ff" stopOpacity="0.30" />
+                <stop offset="0%" stopColor={accentColor} stopOpacity="0.82" />
+                <stop offset="100%" stopColor={accentColor} stopOpacity="0.38" />
               </linearGradient>
             </defs>
-
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r={OUTER_RADIUS}
-              fill="url(#glassBase)"
-              stroke="rgba(255,255,255,0.16)"
-              strokeWidth="1.5"
-            />
-
+            <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS} fill="url(#glassBase)" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
             {menuItems.map((item, index) => (
-              <path
-                key={item.label}
-                d={createSectorPath(item.angle)}
-                className={`sector ${
-                  selected === index ? "sector-active" : ""
-                }`}
-                fill={
-                  selected === index
-                    ? "url(#selectedGlass)"
-                    : "rgba(255,255,255,0.035)"
-                }
-                stroke="rgba(255,255,255,0.12)"
-                strokeWidth="1.5"
-              />
+              <path key={item.label} d={createSectorPath(item.angle)}
+                className={`sector ${selected === index ? "sector-active" : ""}`}
+                fill={selected === index ? "url(#selectedGlass)" : "rgba(255,255,255,0.035)"}
+                stroke="rgba(255,255,255,0.15)" strokeWidth="1.5" />
             ))}
-
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r={INNER_RADIUS - 3}
-              fill="#171c2b"
-              stroke="rgba(255,255,255,0.20)"
-              strokeWidth="1.5"
-            />
-
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r={INNER_RADIUS - 12}
-              fill="none"
-              stroke="rgba(255,255,255,0.09)"
-            />
+            <circle cx={CENTER} cy={CENTER} r={INNER_RADIUS - 3} fill="#171c2b" stroke="rgba(255,255,255,0.24)" strokeWidth="1.5" />
+            <circle cx={CENTER} cy={CENTER} r={INNER_RADIUS - 12} fill="none" stroke="rgba(255,255,255,0.10)" />
           </svg>
-
           {menuItems.map((item, index) => {
             const radians = (item.angle * Math.PI) / 180;
             const Icon = item.icon;
-
             const x = 50 + (Math.cos(radians) * 183 / SIZE) * 100;
             const y = 50 + (Math.sin(radians) * 183 / SIZE) * 100;
-
             return (
-              <div
-                key={item.label}
-                className={`menu-icon ${
-                  selected === index ? "menu-icon-active" : ""
-                }`}
-                style={{
-                  left: `${x}%`,
-                  top: `${y}%`,
-                }}
-              >
-                <Icon size={25} strokeWidth={1.7} />
-                <span>{item.label}</span>
+              <div key={item.label} className={`menu-icon ${selected === index ? "menu-icon-active" : ""}`} style={{ left: `${x}%`, top: `${y}%` }}>
+                <Icon size={25} strokeWidth={1.7} /><span>{item.label}</span>
               </div>
             );
           })}
-
-          <div className="center-logo">
-            <Orbit size={35} strokeWidth={1.4} />
-            <span>ORBIT</span>
-          </div>
+          <div className="center-logo"><Orbit size={37} strokeWidth={1.4} /><span>ORBIT</span></div>
         </div>
-
-        <div className="selection-status">
-          <div className="selection-indicator">
-            <span className={selected !== null ? "active-dot" : ""} />
-            {message}
-          </div>
-          <div className="shortcut-hint">
-            <Command size={14} />
-            <span>ALT + N</span>
-          </div>
-        </div>
-
-        <div className="bottom-note">
-          <span>8 DIRECTIONS</span>
-          <span className="note-divider" />
-          <span>ONE INTERFACE</span>
-          <span className="note-divider" />
-          <span>INFINITE POSSIBILITIES</span>
-        </div>
-      </section>
+      )}
     </main>
   );
+}
+
+function App() {
+  const isSettingsWindow = getCurrentWindow().label === "settings";
+  return isSettingsWindow ? <Dashboard /> : <MainOverlay />;
 }
 
 export default App;

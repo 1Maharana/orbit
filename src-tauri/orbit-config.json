@@ -1,0 +1,53 @@
+
+{
+  "items": [
+    {
+      "id": "browser",
+      "label": "Browser",
+      "target": "https://www.google.com",
+      "enabled": true
+    },
+    {
+      "id": "code",
+      "label": "Code",
+      "target": "code",
+      "enabled": true
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "target": "wt.exe",
+      "enabled": true
+    },
+    {
+      "id": "files",
+      "label": "Files",
+      "target": "explorer.exe",
+      "enabled": true
+    },
+    {
+      "id": "design",
+      "label": "Design",
+      "target": " ",
+      "enabled": true
+    },
+    {
+      "id": "music",
+      "label": "Music",
+      "target": "spotify.exe",
+      "enabled": true
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "target": "ms-settings:",
+      "enabled": true
+    },
+    {
+      "id": "mail",
+      "label": "Mail",
+      "target": "",
+      "enabled": false
+    }
+  ]
+}
